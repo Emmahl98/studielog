@@ -5,8 +5,8 @@ const formatHours=new Intl.NumberFormat('nl-NL',{style:'unit',unit:'hour',unitDi
 const $=id=>document.getElementById(id);
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
 const levelHourReferences={
- N5:[150,400,275],N4:[300,1000,650],N3:[700,1700,1200],
- N2:[1700,2200,1950],N1:[2200,4800,3500],
+ N5:[250,600,425],N4:[400,1000,700],N3:[800,1700,1250],
+ N2:[1400,2800,2100],N1:[1700,4800,3250],
 };
 const formatAxisHours=new Intl.NumberFormat('nl-NL');
 function renderLevelHoursChart(rows){

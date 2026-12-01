@@ -11,8 +11,7 @@ const levelHourReferences={
 const formatAxisHours=new Intl.NumberFormat('nl-NL');
 function renderLevelHoursChart(rows){
  const figure=node('figure','method-card');
- figure.style.margin='1rem 0 0';
- figure.append(node('figcaption','method-group-title','Studie-uren per JLPT-niveau'));
+ figure.style.margin='0';
  figure.append(node('p','method-description','De balken laten zien aan welk materiaalniveau je tijd besteedt. De lijn telt op vanaf N5. De referentie-uren zijn schattingen en geven geen behaald JLPT-niveau aan.'));
 
  const barColor='#609e92',lineColor='#254f45',referenceColor='#895c35';
@@ -101,9 +100,11 @@ export class MethodsUI{
  all(){const known=new Set(this.catalog.flatMap(m=>[m.name,...m.aliases]));return [...this.catalog,...[...new Set(this.entries.flatMap(e=>materialList(e.materials)))].filter(n=>!known.has(n)).map(name=>methodInfo(name))];}
  render(){
   const list=$('methods-list');
+  const chart=$('jlpt-hours-chart');
   list.replaceChildren();
   if(!this.loaded){
    list.append(node('p','notes-empty','Verbind met Google om je leermethodes te beheren.'));
+   chart.replaceChildren(node('p','notes-empty','Verbind met Google om je studie-uren per niveau te zien.'));
    return;
   }
   const query=$('method-search').value.toLocaleLowerCase('nl');
@@ -119,23 +120,28 @@ export class MethodsUI{
   list.append(columns);
   const untyped=methods.filter(m=>!m.type);
   if(untyped.length)list.append(this.renderType('Zonder type',untyped));
-  list.append(this.renderLevels(methods));
+  const totals=hoursByLevel(this.entries,this.catalog);
+  let cumulative=0;
+  const chartRows=JLPT_LEVELS.map(level=>{
+   const hours=totals.get(level);
+   cumulative+=hours;
+   return {level,hours,cumulative,reference:levelHourReferences[level]};
+  });
+  chart.replaceChildren(renderLevelHoursChart(chartRows));
+  list.append(this.renderLevels(methods,totals));
   this.updateDisabled(this.connected,this.locked);
  }
- renderLevels(methods){
+ renderLevels(methods,totals){
   const section=node('section','method-type-section');
   section.setAttribute('aria-labelledby','method-levels-title');
   const heading=node('h3','method-type-title','Niveaus');
   heading.id='method-levels-title';
   section.append(heading,node('p','goal-feedback','Studietijd telt mee volgens de huidige niveaus. Bij meerdere niveaus wordt de tijd per leermethode gelijk verdeeld.'));
-  const totals=hoursByLevel(this.entries,this.catalog);
   const levels=node('div','method-levels-grid');
-  const chartRows=[];
   let cumulativeHours=0;
   for(const level of JLPT_LEVELS){
    const hours=totals.get(level);
    cumulativeHours+=hours;
-   chartRows.push({level,hours,cumulative:cumulativeHours,reference:levelHourReferences[level]});
    const members=methods.filter(method=>method.levels?.includes(level));
    const card=node('section','method-card');
    card.append(node('h4','method-group-title',`JLPT ${level}`),node('p','method-description',formatHours.format(hours)));
@@ -153,7 +159,7 @@ export class MethodsUI{
    card.append(members.length?tags:node('p','goal-feedback','Geen leermethodes gekoppeld.'));
    levels.append(card);
   }
-  section.append(levels,renderLevelHoursChart(chartRows));
+  section.append(levels);
   return section;
  }
  renderType(title,methods){

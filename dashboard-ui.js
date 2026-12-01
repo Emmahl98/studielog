@@ -1,8 +1,10 @@
-import {LayoutStore,emptyLayout,ordered} from './dashboard-layout.js?v=25';
+import {LayoutStore,emptyLayout,ordered} from './dashboard-layout.js?v=26';
 const $=id=>document.getElementById(id);
 export class DashboardLayout{
  constructor(sheets,options){this.store=new LayoutStore(sheets);this.options=options;this.state=emptyLayout();this.loaded=false;
-  for(const [id,kind] of [['goals-heading','goals'],['data-title','charts']])$(id).before(this.handle('sections',kind,kind==='goals'?'Mijn doelen':'Mijn grafieken'));
+  for(const [id,kind] of [['goals-heading','goals'],['jlpt-hours-title','jlpt-hours'],['data-title','charts']]){
+   const title=$(id);title.before(this.handle('sections',kind,title.textContent));
+  }
   document.addEventListener('pointerdown',e=>this.start(e));document.addEventListener('pointermove',e=>this.move(e));document.addEventListener('pointerup',e=>this.end(e));document.addEventListener('pointercancel',()=>this.cancel());document.addEventListener('keydown',e=>this.key(e));
  }
  handle(kind,id,label){const b=document.createElement('button');b.type='button';b.className='reorder-handle';b.dataset.reorder=kind;b.dataset.reorderId=id;b.dataset.reorderLabel=label;b.setAttribute('aria-label',`${label} verplaatsen`);b.title='Sleep om te verplaatsen, of gebruik pijl omhoog/omlaag';const icon=document.createElement('span');icon.textContent='⠿';icon.setAttribute('aria-hidden','true');b.append(icon);b.disabled=!this.loaded;return b;}

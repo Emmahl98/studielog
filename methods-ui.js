@@ -45,10 +45,14 @@ export class MethodsUI{
   section.append(heading,node('p','goal-feedback','Studietijd telt mee volgens de huidige niveaus. Bij meerdere niveaus wordt de tijd per leermethode gelijk verdeeld.'));
   const totals=hoursByLevel(this.entries,this.catalog);
   const levels=node('div','method-levels-grid');
+  let cumulativeHours=0;
   for(const level of JLPT_LEVELS){
+   const hours=totals.get(level);
+   cumulativeHours+=hours;
    const members=methods.filter(method=>method.levels?.includes(level));
    const card=node('section','method-card');
-   card.append(node('h4','method-group-title',`JLPT ${level}`),node('p','method-description',formatHours.format(totals.get(level))));
+   card.append(node('h4','method-group-title',`JLPT ${level}`),node('p','method-description',formatHours.format(hours)));
+   card.append(node('p','method-description',`Cumulatief: ${formatHours.format(cumulativeHours)}`));
    const tags=node('div','method-level-tags');
    for(const method of members){
     const button=node('button','text-button method-level-edit');

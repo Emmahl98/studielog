@@ -4,6 +4,91 @@ import {methodTag,tagColors} from './method-tags.js?v=22';
 const formatHours=new Intl.NumberFormat('nl-NL',{style:'unit',unit:'hour',unitDisplay:'long',maximumFractionDigits:2});
 const $=id=>document.getElementById(id);
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
+const levelHourReferences={
+ N5:[150,400,275],N4:[300,1000,650],N3:[700,1700,1200],
+ N2:[1700,2200,1950],N1:[2200,4800,3500],
+};
+const formatAxisHours=new Intl.NumberFormat('nl-NL');
+function renderLevelHoursChart(rows){
+ const figure=node('figure','method-card');
+ figure.style.margin='1rem 0 0';
+ figure.append(node('figcaption','method-group-title','Studie-uren per JLPT-niveau'));
+ figure.append(node('p','method-description','De balken laten zien aan welk materiaalniveau je tijd besteedt. De lijn telt op vanaf N5. De referentie-uren zijn schattingen en geven geen behaald JLPT-niveau aan.'));
+
+ const barColor='#609e92',lineColor='#254f45',referenceColor='#895c35';
+ const legend=node('ul','');
+ legend.style.cssText='display:flex;flex-wrap:wrap;gap:.3rem 1rem;margin:.5rem 0;padding:0;list-style:none;font-size:.8rem';
+ for(const [symbol,label,color] of [['■','Uren per niveau',barColor],['━','Cumulatief',lineColor],['◆','Referentiebereik met gemiddelde',referenceColor]]){
+  const item=node('li','');
+  const key=node('span','',symbol+' ');
+  key.style.color=color;
+  key.setAttribute('aria-hidden','true');
+  item.append(key,label);
+  legend.append(item);
+ }
+ figure.append(legend);
+
+ const scroll=node('div','');
+ scroll.style.overflowX='auto';
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 650 280');
+ svg.setAttribute('width','100%');
+ svg.setAttribute('aria-hidden','true');
+ svg.style.cssText='display:block;min-width:400px';
+ const draw=(name,attrs,label)=>{
+  const element=document.createElementNS(svg.namespaceURI,name);
+  for(const [key,value] of Object.entries(attrs))element.setAttribute(key,value);
+  if(label!==undefined)element.textContent=label;
+  svg.append(element);
+ };
+ const top=18,bottom=242,left=58,right=634;
+ const highest=Math.max(...rows.flatMap(({cumulative,reference})=>[cumulative,reference[1]]));
+ const step=Math.ceil(highest/5000)*1000,max=5*step;
+ const x=i=>left+(i+.5)*(right-left)/rows.length;
+ const y=hours=>bottom-(bottom-top)*hours/max;
+ for(let hours=0;hours<=max;hours+=step){
+  const gridY=y(hours);
+  draw('line',{x1:left,x2:right,y1:gridY,y2:gridY,stroke:'#dce4dc'});
+  draw('text',{x:left-8,y:gridY+4,'text-anchor':'end',fill:'#526058','font-size':13},formatAxisHours.format(hours));
+ }
+ rows.forEach(({level,hours,reference:[low,high,average]},i)=>{
+  const center=x(i),markerX=center+29,mid=y(average);
+  draw('rect',{x:center-17,y:y(hours),width:34,height:bottom-y(hours),fill:barColor,rx:2});
+  draw('path',{d:`M${markerX-5} ${y(high)} h10 m-5 0 V${y(low)} m-5 0 h10`,fill:'none',stroke:referenceColor,'stroke-width':2});
+  draw('path',{d:`M${markerX} ${mid-5} l5 5 -5 5 -5 -5 Z`,fill:referenceColor});
+  draw('text',{x:center,y:bottom+23,'text-anchor':'middle',fill:'#31584a','font-size':15,'font-weight':600},level);
+ });
+ draw('polyline',{points:rows.map(({cumulative},i)=>`${x(i)},${y(cumulative)}`).join(' '),fill:'none',stroke:lineColor,'stroke-width':3});
+ rows.forEach(({cumulative},i)=>draw('circle',{cx:x(i),cy:y(cumulative),r:4.5,fill:lineColor,stroke:'white','stroke-width':1.5}));
+ scroll.append(svg);
+ figure.append(scroll);
+
+ const details=node('details','');
+ details.append(node('summary','','Bekijk uren per niveau'));
+ const table=node('table','');
+ const head=node('thead',''),header=node('tr','');
+ for(const label of ['JLPT','Uren per niveau','Cumulatief','Referentiebereik','Referentiegemiddelde']){
+  const cell=node('th','',label);
+  cell.scope='col';
+  header.append(cell);
+ }
+ head.append(header);
+ const body=node('tbody','');
+ for(const {level,hours,cumulative,reference:[low,high,average]} of rows){
+  const row=node('tr',''),label=node('th','',level);
+  label.scope='row';
+  row.append(label,node('td','',formatHours.format(hours)),node('td','',formatHours.format(cumulative)),
+   node('td','',`${formatAxisHours.format(low)}–${formatHours.format(high)}`),node('td','',formatHours.format(average)));
+  body.append(row);
+ }
+ table.append(head,body);
+ const tableScroll=node('div','');
+ tableScroll.style.overflowX='auto';
+ tableScroll.append(table);
+ details.append(tableScroll);
+ figure.append(details);
+ return figure;
+}
 export class MethodsUI{
  constructor(sheets,options){this.sheets=sheets;this.options=options;this.store=new MethodsStore(sheets);this.catalog=[];this.entries=[];this.loaded=false;this.locked=false;
  $('new-group').addEventListener('click',()=>this.editGroup());$('group-cancel').addEventListener('click',()=>{if(!this.saving)$('group-dialog').close();});$('group-dialog').addEventListener('cancel',e=>{if(this.saving)e.preventDefault();});$('group-form').addEventListener('submit',e=>{e.preventDefault();this.saveGroup();});$('group-remove').addEventListener('click',()=>this.saveGroup(true));for(const id of ['group-name','group-color'])$(id).addEventListener('input',()=>this.groupPreview());
@@ -45,10 +130,12 @@ export class MethodsUI{
   section.append(heading,node('p','goal-feedback','Studietijd telt mee volgens de huidige niveaus. Bij meerdere niveaus wordt de tijd per leermethode gelijk verdeeld.'));
   const totals=hoursByLevel(this.entries,this.catalog);
   const levels=node('div','method-levels-grid');
+  const chartRows=[];
   let cumulativeHours=0;
   for(const level of JLPT_LEVELS){
    const hours=totals.get(level);
    cumulativeHours+=hours;
+   chartRows.push({level,hours,cumulative:cumulativeHours,reference:levelHourReferences[level]});
    const members=methods.filter(method=>method.levels?.includes(level));
    const card=node('section','method-card');
    card.append(node('h4','method-group-title',`JLPT ${level}`),node('p','method-description',formatHours.format(hours)));
@@ -66,7 +153,7 @@ export class MethodsUI{
    card.append(members.length?tags:node('p','goal-feedback','Geen leermethodes gekoppeld.'));
    levels.append(card);
   }
-  section.append(levels);
+  section.append(levels,renderLevelHoursChart(chartRows));
   return section;
  }
  renderType(title,methods){

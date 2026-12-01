@@ -52,7 +52,7 @@ export class MethodsUI{
    const members=methods.filter(method=>method.levels?.includes(level));
    const card=node('section','method-card');
    card.append(node('h4','method-group-title',`JLPT ${level}`),node('p','method-description',formatHours.format(hours)));
-   card.append(node('p','method-description',`Cumulatief: ${formatHours.format(cumulativeHours)}`));
+   card.append(node('p','goal-feedback',`Cumulatief: ${formatHours.format(cumulativeHours)}`));
    const tags=node('div','method-level-tags');
    for(const method of members){
     const button=node('button','text-button method-level-edit');

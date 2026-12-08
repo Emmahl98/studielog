@@ -131,12 +131,42 @@ function updateConnection(){
   $('save-hint').textContent=connected?'Opgeslagen in je eigen Google Sheets.':'Verbind eerst met Google om op te slaan.';
 }
 function node(tag,className,text){const element=document.createElement(tag);if(className)element.className=className;if(text!==undefined)element.textContent=text;return element;}
+function frequentMaterials(options,entries,catalog,today=localDate()){
+  const start=new Date(`${today}T12:00:00`);
+  start.setDate(start.getDate()-89);
+  const from=localDate(start);
+  const counts=new Map();
+  for(const entry of entries){
+    if(entry.date<from||entry.date>today)continue;
+    for(const name of materialList(resolveMaterials(entry.materials,catalog))){
+      counts.set(name,(counts.get(name)||0)+1);
+    }
+  }
+  return options.filter(name=>counts.has(name)&&methodInfo(name,catalog).status!=='gearchiveerd')
+    .sort((a,b)=>counts.get(b)-counts.get(a)).slice(0,5);
+}
 function renderMaterials(){
   const selected=materialList($('materials').value);
   const options=methodNames(methodsUI.catalog,entries,selected);
   $('material-options').replaceChildren();
+  const frequent=frequentMaterials(options,entries,methodsUI.catalog);
+  const addChoice=method=>{
+    const label=node('label','material-choice'),input=node('input');input.type='checkbox';input.value=method;input.checked=selected.includes(method);input.disabled=busy||goalSaving||noteSaving||chartSaving||methodSaving||layoutSaving||layoutDragging;input.addEventListener('change',()=>{const values=[...$('material-options').querySelectorAll('input:checked')].map(input=>input.value);if(values.join(', ').length>2000){input.checked=false;$('material-error').textContent='Kies maximaal 2000 tekens aan methoden.';$('material-error').hidden=false;return;}$('materials').value=values.join(', ');$('material-error').hidden=true;updateMaterialsSummary();weightsUI.selectionChanged();});label.append(input,methodTag(method,methodsUI.catalog));$('material-options').append(label);
+  };
+  if(frequent.length){
+    $('material-options').append(node('p','method-picker-group','Meest gebruikt · laatste 90 dagen'));
+    frequent.forEach(addChoice);
+  }
   let lastGroup='';
-  for(const method of options){const group=methodInfo(method,methodsUI.catalog).group||'Overig';if(group!==lastGroup){$('material-options').append(node('p','method-picker-group',group));lastGroup=group;}const label=node('label','material-choice'),input=node('input');input.type='checkbox';input.value=method;input.checked=selected.includes(method);input.disabled=busy||goalSaving||noteSaving||chartSaving||methodSaving||layoutSaving||layoutDragging;input.addEventListener('change',()=>{const values=[...$('material-options').querySelectorAll('input:checked')].map(input=>input.value);if(values.join(', ').length>2000){input.checked=false;$('material-error').textContent='Kies maximaal 2000 tekens aan methoden.';$('material-error').hidden=false;return;}$('materials').value=values.join(', ');$('material-error').hidden=true;updateMaterialsSummary();weightsUI.selectionChanged();});label.append(input,methodTag(method,methodsUI.catalog));$('material-options').append(label);}
+  for(const method of options){
+    if(frequent.includes(method))continue;
+    const group=methodInfo(method,methodsUI.catalog).group||'Overig';
+    if(group!==lastGroup){
+      $('material-options').append(node('p','method-picker-group',group));
+      lastGroup=group;
+    }
+    addChoice(method);
+  }
   if(!options.length)$('material-options').append(node('p','goal-feedback','Nog geen methoden. Voeg hieronder je eerste methode toe.'));
   updateMaterialsSummary();
 }

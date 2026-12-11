@@ -2,14 +2,19 @@ const statuses=[
   ['suspended','Uitgesteld','is:suspended'],
   ['buried','Begraven','is:buried'],
   ['new','Nieuw','is:new'],
+  ['relearning','Opnieuw leren','is:learn is:review'],
   ['learning','In leerfase','is:learn'],
   ['mature','Volwassen','is:review prop:ivl>=21'],
-  ['review','In herhaling','is:review']
+  ['review','Jong','is:review']
 ];
 const horizons=[[1,'1 maand'],[3,'3 maanden'],[6,'6 maanden'],[12,'1 jaar'],[36,'3 jaar'],[60,'5 jaar']];
 const paceDays=30;
 const integer=new Intl.NumberFormat('nl-NL');
 const decimal=new Intl.NumberFormat('nl-NL',{maximumFractionDigits:2});
+const exampleDeck={
+  name:'Voorbeelddeck',total:2200,introduced:5*paceDays,
+  counts:{new:1862,learning:0,relearning:0,review:263,mature:75,suspended:0,buried:0,other:0}
+};
 
 export async function readAnkiDecks(anki){
   const find=async query=>{
@@ -65,7 +70,7 @@ export function projectAnkiDeck(deck,now=new Date()){
   return {active,started,perDay,points};
 }
 
-function renderDeck(deck,now){
+function renderDeck(deck,now,example=false){
   const details=document.createElement('details');
   const summary=document.createElement('summary');
   summary.textContent=`${deck.name} · ${integer.format(deck.total)} kaarten`;
@@ -77,9 +82,16 @@ function renderDeck(deck,now){
     .map(([key,label])=>`${label} ${integer.format(deck.counts[key])}`).join(' · ');
   details.append(counts);
 
+  if(example){
+    const activity=document.createElement('p');
+    activity.textContent='Gemiddeld 75 herhalingen per dag over 1 maand.';
+    details.append(activity);
+  }
+
   const forecast=projectAnkiDeck(deck,now);
   const pace=document.createElement('p');
-  pace.textContent=`Nu gestart: ${integer.format(forecast.started)} van ${integer.format(forecast.active)} actieve kaarten. Tempo: ${decimal.format(forecast.perDay)} nieuwe kaarten per dag.`;
+  const tempo=example?'Aangenomen voorbeeldtempo':'Tempo';
+  pace.textContent=`Nu gestart: ${integer.format(forecast.started)} van ${integer.format(forecast.active)} actieve kaarten. ${tempo}: ${decimal.format(forecast.perDay)} nieuwe kaarten per dag.`;
   details.append(pace);
 
   if(forecast.active){
@@ -107,8 +119,16 @@ export function bindAnkiDecks(anki,checkProfile){
   const button=document.getElementById('anki-decks-load');
   const status=document.getElementById('anki-decks-status');
   const results=document.getElementById('anki-decks-results');
+  const exampleButton=document.getElementById('anki-decks-example');
+  exampleButton.addEventListener('click',()=>{
+    const details=renderDeck(exampleDeck,new Date(),true);
+    details.open=true;
+    results.replaceChildren(details);
+    status.textContent='Voorbeeldgegevens. De prognose rekent met 5 nieuwe kaarten per dag.';
+  });
   button.addEventListener('click',async()=>{
     button.disabled=true;
+    exampleButton.disabled=true;
     status.textContent='Anki-decks ophalen…';
     try{
       const profile=await anki.call('getActiveProfile');
@@ -129,6 +149,7 @@ export function bindAnkiDecks(anki,checkProfile){
       status.textContent=error.message;
     }finally{
       button.disabled=false;
+      exampleButton.disabled=false;
     }
   });
 }

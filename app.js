@@ -4,7 +4,7 @@ import {methodNames,methodInfo,resolveMaterials} from './method-catalog.js?v=35'
 import {methodTag} from './method-tags.js?v=22';
 import {AnkiMappingUI} from './anki-mapping-ui.js?v=39';
 import {AnkiConnect,syncAnki} from './anki.js?v=39';
-import {bindAnkiDecks} from './anki-decks.js';
+import {bindAnkiDecks} from './anki-decks.js?v=2';
 import {AnkiStatsUI} from './anki-stats-ui.js?v=39';
 import {displayDate,inputDate} from './dates.js?v=14';
 import {AnalyticsUI} from './analytics-ui.js?v=37';

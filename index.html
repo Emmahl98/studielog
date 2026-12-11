@@ -7,9 +7,9 @@
   <meta name="description" content="Je eigen studiedagboek. Houd per dag bij wat je hebt geleerd.">
   <title>Studielog · Mijn studiedagboek</title>
   <link rel="icon" href="./favicon.svg?v=2" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=34">
+  <link rel="stylesheet" href="./style.css?v=35">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script type="module" src="./app.js?v=46"></script>
+  <script type="module" src="./app.js?v=47"></script>
   <link rel="stylesheet" href="./anki-mapping.css?v=27">
 </head>
 <body>
@@ -57,6 +57,12 @@
       <div class="notes-overview"><h2 id="notes-title">Studienotities</h2><label for="note-search" class="search-label">Zoek notities</label><input id="note-search" type="search" placeholder="Zoek op tekst, titel of link"><div class="filters" aria-label="Notities filteren"><button type="button" id="active-notes" aria-pressed="true">Actief</button><button type="button" id="archived-notes" aria-pressed="false">Archief</button></div><p id="notes-count" class="goal-feedback"></p><div id="notes-list"></div></div>
     </section>
     <section id="data-panel" hidden aria-labelledby="data-title"><p id="layout-feedback" class="goal-feedback" role="status" aria-live="polite">Verbind met Google om de volgorde te bewaren.</p>
+    <section id="anki-decks" class="dashboard-charts" aria-labelledby="anki-decks-title">
+      <div class="goals-heading"><h2 id="anki-decks-title">Anki-decks en prognose</h2><button type="button" id="anki-decks-load" class="button secondary">Decks ophalen</button></div>
+      <p class="goal-feedback">Open Anki op deze pc en haal je decks op. De prognose gebruikt het aantal kaarten dat je in de afgelopen 30 Anki-dagen voor het eerst hebt beantwoord. Ze gaat uit van je huidige kaartvoorraad en laat uitgestelde en begraven kaarten buiten de berekening.</p>
+      <p id="anki-decks-status" class="goal-feedback" role="status"></p>
+      <div id="anki-decks-results"></div>
+    </section>
     <section id="overview-goals" class="goals-area" aria-labelledby="goals-heading" data-order-kind="sections" data-order-id="goals">
       <div class="goals-heading"><h2 id="goals-heading">Mijn doelen</h2><div class="goals-heading-actions"><button type="button" id="open-goal-archive" class="button secondary" disabled>Archief (0)</button><button type="button" id="new-goal" class="button secondary" disabled>Nieuw doel</button></div></div>
       <p id="goals-empty" class="goal-feedback">Verbind met Google om je doelen te zien.</p><div id="goal-cards" class="goals-grid"></div>

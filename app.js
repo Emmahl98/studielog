@@ -4,6 +4,7 @@ import {methodNames,methodInfo,resolveMaterials} from './method-catalog.js?v=35'
 import {methodTag} from './method-tags.js?v=22';
 import {AnkiMappingUI} from './anki-mapping-ui.js?v=39';
 import {AnkiConnect,syncAnki} from './anki.js?v=39';
+import {bindAnkiDecks} from './anki-decks.js';
 import {AnkiStatsUI} from './anki-stats-ui.js?v=39';
 import {displayDate,inputDate} from './dates.js?v=14';
 import {AnalyticsUI} from './analytics-ui.js?v=37';
@@ -48,17 +49,19 @@ const methodsUI=new MethodsUI(store,{
 });
 
 const anki=new AnkiConnect();
+const checkAnkiProfile=profile=>{if(typeof profile!=='string'||!profile||(ankiProfile&&ankiProfile!==profile))throw Error('Open het gekoppelde Anki-profiel.');};
 const ankiKey='studielog.anki-enabled';
 const ankiMappingUI=new AnkiMappingUI(store,anki,{
   canMutate:()=>!!token&&Date.now()<expiresAt&&loaded&&!busy&&!goalSaving&&!noteSaving&&!chartSaving&&!methodSaving&&!layoutSaving&&!layoutDragging,
   entries:()=>entries,
   setBusy:value=>{chartSaving=value;updateConnection();},
-  checkProfile:profile=>{if(typeof profile!=='string'||!profile||(ankiProfile&&ankiProfile!==profile))throw Error('Open het gekoppelde Anki-profiel.');},
+  checkProfile:checkAnkiProfile,
   afterSave:()=>refreshAnki(true)
 });
 let ankiEnabled=false,ankiProfile='',ankiFromDate='';
 try{ankiEnabled=localStorage.getItem(ankiKey)==='true';ankiProfile=localStorage.getItem('studielog.anki-profile')||'';ankiFromDate=localStorage.getItem('studielog.anki-from-date')||'';}catch{}
-new AnkiStatsUI(anki,profile=>{if(typeof profile!=='string'||!profile||(ankiProfile&&ankiProfile!==profile))throw Error('Open het gekoppelde Anki-profiel.');});
+new AnkiStatsUI(anki,checkAnkiProfile);
+bindAnkiDecks(anki,checkAnkiProfile);
 if($('anki-enabled'))$('anki-enabled').checked=ankiEnabled;
 async function refreshAnki(manual=false){
   if(!$('anki-enabled')||(!ankiEnabled&&!manual))return;

@@ -70,10 +70,11 @@ export function projectAnkiDeck(deck,now=new Date()){
   return {active,started,perDay,points};
 }
 
-function renderOverview(decks,now,example){
+function renderOverview(groups,now,example){
+  const decks=groups.flat();
   const overview=document.createDocumentFragment();
   const total=document.createElement('h3');
-  total.textContent=`${integer.format(decks.reduce((sum,deck)=>sum+deck.total,0))} kaarten in ${decks.length===1?'1 deck':`${integer.format(decks.length)} decks`}`;
+  total.textContent=`${integer.format(decks.reduce((sum,deck)=>sum+deck.total,0))} kaarten in ${groups.length===1?'1 deck':`${integer.format(groups.length)} decks`}`;
   overview.append(total);
 
   const counts=document.createElement('p');
@@ -131,18 +132,25 @@ export function bindAnkiDecks(anki,checkProfile){
   function showDecks(decks,example=false){
     const choices=example?new Map():liveChoices;
     const now=new Date();
-    const inputs=decks.map(deck=>{
+    const groups=new Map();
+    for(const deck of decks){
+      const name=deck.name.split('::',1)[0];
+      if(!groups.has(name))groups.set(name,[]);
+      groups.get(name).push(deck);
+    }
+    const names=[...groups.keys()].sort((a,b)=>a.localeCompare(b,'nl',{numeric:true}));
+    const inputs=names.map(name=>{
       const checkbox=document.createElement('input');
       checkbox.type='checkbox';
-      checkbox.checked=choices.get(deck.name)??true;
+      checkbox.checked=choices.get(name)??true;
       const label=document.createElement('label');
-      label.append(checkbox,document.createTextNode(deck.name));
-      return {checkbox,label,deck};
+      label.append(checkbox,document.createTextNode(name));
+      return {checkbox,label,name};
     });
-    if(!example)liveChoices=new Map(inputs.map(({deck,checkbox})=>[deck.name,checkbox.checked]));
+    if(!example)liveChoices=new Map(inputs.map(({name,checkbox})=>[name,checkbox.checked]));
 
     function render(){
-      const selected=inputs.filter(({checkbox})=>checkbox.checked).map(({deck})=>deck);
+      const selected=inputs.filter(({checkbox})=>checkbox.checked).map(({name})=>groups.get(name));
       results.replaceChildren();
       if(selected.length){
         results.append(renderOverview(selected,now,example));
@@ -151,15 +159,16 @@ export function bindAnkiDecks(anki,checkProfile){
       }
     }
 
-    for(const {checkbox,deck} of inputs){
+    for(const {checkbox,name} of inputs){
       checkbox.addEventListener('change',()=>{
-        if(!example)liveChoices.set(deck.name,checkbox.checked);
+        if(!example)liveChoices.set(name,checkbox.checked);
         render();
       });
     }
     options.replaceChildren(...inputs.map(({label})=>label));
     filter.hidden=!inputs.length;
     render();
+    return groups.size;
   }
 
   exampleButton.addEventListener('click',()=>{
@@ -175,8 +184,8 @@ export function bindAnkiDecks(anki,checkProfile){
       checkProfile(profile);
       const decks=await readAnkiDecks(anki);
       if(await anki.call('getActiveProfile')!==profile)throw Error('Het Anki-profiel is gewijzigd. Haal de decks opnieuw op.');
-      showDecks(decks.sort((a,b)=>a.name.localeCompare(b.name,'nl',{numeric:true})));
-      status.textContent=decks.length?`${integer.format(decks.length)} decks opgehaald.`:'Geen Anki-decks gevonden.';
+      const count=showDecks(decks);
+      status.textContent=count?`${integer.format(count)} ${count===1?'hoofddeck':'hoofddecks'} opgehaald.`:'Geen Anki-decks gevonden.';
     }catch(error){
       options.replaceChildren();
       filter.hidden=true;

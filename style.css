@@ -61,8 +61,10 @@ input[type=number]{width:100%;border:1px solid #dfe3d9;border-radius:6px;padding
 .chart-goal-metric{display:flex;flex-direction:column}
 .chart-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-#anki-decks-results details{padding:.75rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
-#anki-decks-results summary{cursor:pointer;font-weight:600}
+#anki-decks-options{display:flex;flex-wrap:wrap;gap:.5rem 1rem}
+#anki-decks-options label{display:flex;align-items:flex-start;gap:.35rem;margin:0;min-width:0;overflow-wrap:anywhere}
+#anki-decks-options input{flex-shrink:0}
+#anki-decks-results h3{margin:.85rem 0 .4rem}
 #anki-decks-results p{margin:.65rem 0}
 #anki-decks-results table{border-collapse:collapse;width:100%;max-width:28rem;font-variant-numeric:tabular-nums}
 #anki-decks-results :is(th,td){padding:.35rem .5rem;border-bottom:1px solid var(--line);text-align:right}

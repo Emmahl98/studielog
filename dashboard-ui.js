@@ -11,7 +11,7 @@ export class DashboardLayout{
  items(kind){return [...document.querySelectorAll(`[data-order-kind="${kind}"]`)];}
  order(kind){return this.items(kind).map(el=>el.dataset.orderId);}
  sorted(items,kind){return ordered(items,this.state[kind]);}
- applySections(){for(const id of this.state.sections)$('data-panel').append(document.querySelector(`[data-order-kind="sections"][data-order-id="${id}"]`));}
+ applySections(){for(const id of this.state.sections)$('data-panel').insertBefore(document.querySelector(`[data-order-kind="sections"][data-order-id="${id}"]`),$('anki-decks'));}
  updateDisabled(connected,locked){document.querySelectorAll('[data-reorder]').forEach(b=>b.disabled=!connected||locked||!this.loaded);}
  message(text,error=false){$('layout-feedback').textContent=text;$('layout-feedback').classList.toggle('error',error);}
  async refresh(){try{this.state=await this.store.read();this.loaded=true;this.applySections();this.message('Sleep aan ⠿ om secties, doelen en grafieken te verplaatsen. De volgorde wordt bewaard.');}catch(e){this.loaded=false;this.message(e.message,true);}}

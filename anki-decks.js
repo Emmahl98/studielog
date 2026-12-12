@@ -70,31 +70,35 @@ export function projectAnkiDeck(deck,now=new Date()){
   return {active,started,perDay,points};
 }
 
-function renderDeck(deck,now,example=false){
-  const details=document.createElement('details');
-  const summary=document.createElement('summary');
-  summary.textContent=`${deck.name} · ${integer.format(deck.total)} kaarten`;
-  details.append(summary);
+function renderOverview(decks,now,example){
+  const overview=document.createDocumentFragment();
+  const total=document.createElement('h3');
+  total.textContent=`${integer.format(decks.reduce((sum,deck)=>sum+deck.total,0))} kaarten in ${decks.length===1?'1 deck':`${integer.format(decks.length)} decks`}`;
+  overview.append(total);
 
   const counts=document.createElement('p');
   counts.textContent=[...statuses,['other','Overig']]
-    .filter(([key])=>key!=='other'||deck.counts.other)
-    .map(([key,label])=>`${label} ${integer.format(deck.counts[key])}`).join(' · ');
-  details.append(counts);
+    .map(([key,label])=>[label,decks.reduce((sum,deck)=>sum+deck.counts[key],0)])
+    .filter(([label,count])=>label!=='Overig'||count)
+    .map(([label,count])=>`${label} ${integer.format(count)}`).join(' · ');
+  overview.append(counts);
 
   if(example){
     const activity=document.createElement('p');
     activity.textContent='Gemiddeld 75 herhalingen per dag over 1 maand.';
-    details.append(activity);
+    overview.append(activity);
   }
 
-  const forecast=projectAnkiDeck(deck,now);
+  const forecasts=decks.map(deck=>projectAnkiDeck(deck,now));
+  const active=forecasts.reduce((sum,forecast)=>sum+forecast.active,0);
+  const started=forecasts.reduce((sum,forecast)=>sum+forecast.started,0);
+  const perDay=forecasts.reduce((sum,forecast)=>sum+forecast.perDay,0);
   const pace=document.createElement('p');
   const tempo=example?'Aangenomen voorbeeldtempo':'Tempo';
-  pace.textContent=`Nu gestart: ${integer.format(forecast.started)} van ${integer.format(forecast.active)} actieve kaarten. ${tempo}: ${decimal.format(forecast.perDay)} nieuwe kaarten per dag.`;
-  details.append(pace);
+  pace.textContent=`Nu gestart: ${integer.format(started)} van ${integer.format(active)} actieve kaarten. ${tempo}: ${decimal.format(perDay)} nieuwe kaarten per dag.`;
+  overview.append(pace);
 
-  if(forecast.active){
+  if(active){
     const table=document.createElement('table');
     const header=table.createTHead().insertRow();
     for(const label of ['Over','Gestart','Nog nieuw']){
@@ -104,15 +108,15 @@ function renderDeck(deck,now,example=false){
       header.append(cell);
     }
     const body=table.createTBody();
-    for(const point of forecast.points){
+    for(const [index,{label}] of forecasts[0].points.entries()){
       const row=body.insertRow();
-      row.insertCell().textContent=point.label;
-      row.insertCell().textContent=integer.format(point.started);
-      row.insertCell().textContent=integer.format(point.remaining);
+      row.insertCell().textContent=label;
+      row.insertCell().textContent=integer.format(forecasts.reduce((sum,forecast)=>sum+forecast.points[index].started,0));
+      row.insertCell().textContent=integer.format(forecasts.reduce((sum,forecast)=>sum+forecast.points[index].remaining,0));
     }
-    details.append(table);
+    overview.append(table);
   }
-  return details;
+  return overview;
 }
 
 export function bindAnkiDecks(anki,checkProfile){
@@ -120,11 +124,47 @@ export function bindAnkiDecks(anki,checkProfile){
   const status=document.getElementById('anki-decks-status');
   const results=document.getElementById('anki-decks-results');
   const exampleButton=document.getElementById('anki-decks-example');
+  const filter=document.getElementById('anki-decks-filter');
+  const options=document.getElementById('anki-decks-options');
+  let liveChoices=new Map();
+
+  function showDecks(decks,example=false){
+    const choices=example?new Map():liveChoices;
+    const now=new Date();
+    const inputs=decks.map(deck=>{
+      const checkbox=document.createElement('input');
+      checkbox.type='checkbox';
+      checkbox.checked=choices.get(deck.name)??true;
+      const label=document.createElement('label');
+      label.append(checkbox,document.createTextNode(deck.name));
+      return {checkbox,label,deck};
+    });
+    if(!example)liveChoices=new Map(inputs.map(({deck,checkbox})=>[deck.name,checkbox.checked]));
+
+    function render(){
+      const selected=inputs.filter(({checkbox})=>checkbox.checked).map(({deck})=>deck);
+      results.replaceChildren();
+      if(selected.length){
+        results.append(renderOverview(selected,now,example));
+      }else if(decks.length){
+        results.textContent='Vink een deck aan om het overzicht te zien.';
+      }
+    }
+
+    for(const {checkbox,deck} of inputs){
+      checkbox.addEventListener('change',()=>{
+        if(!example)liveChoices.set(deck.name,checkbox.checked);
+        render();
+      });
+    }
+    options.replaceChildren(...inputs.map(({label})=>label));
+    filter.hidden=!inputs.length;
+    render();
+  }
+
   exampleButton.addEventListener('click',()=>{
-    const details=renderDeck(exampleDeck,new Date(),true);
-    details.open=true;
-    results.replaceChildren(details);
-    status.textContent='Voorbeeldgegevens. De prognose rekent met 5 nieuwe kaarten per dag.';
+    showDecks([exampleDeck],true);
+    status.textContent='Voorbeeldgegevens.';
   });
   button.addEventListener('click',async()=>{
     button.disabled=true;
@@ -135,16 +175,11 @@ export function bindAnkiDecks(anki,checkProfile){
       checkProfile(profile);
       const decks=await readAnkiDecks(anki);
       if(await anki.call('getActiveProfile')!==profile)throw Error('Het Anki-profiel is gewijzigd. Haal de decks opnieuw op.');
-      const open=new Set([...results.children].filter(item=>item.open).map(item=>item.dataset.deck));
-      const now=new Date();
-      results.replaceChildren(...decks.sort((a,b)=>a.name.localeCompare(b.name,'nl',{numeric:true})).map(deck=>{
-        const details=renderDeck(deck,now);
-        details.dataset.deck=deck.name;
-        details.open=open.has(deck.name)||decks.length===1;
-        return details;
-      }));
+      showDecks(decks.sort((a,b)=>a.name.localeCompare(b.name,'nl',{numeric:true})));
       status.textContent=decks.length?`${integer.format(decks.length)} decks opgehaald.`:'Geen Anki-decks gevonden.';
     }catch(error){
+      options.replaceChildren();
+      filter.hidden=true;
       results.replaceChildren();
       status.textContent=error.message;
     }finally{
